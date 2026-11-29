@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine;
-use ssh2::{Channel, ErrorCode, HashType, KeyboardInteractivePrompt, Prompt, Session};
+use ssh2::{Channel, ErrorCode, HashType, KeyboardInteractivePrompt, MethodType, Prompt, Session};
 
 use crate::tunnel::{Forwarder, TunnelInfo};
 use crate::vault::{AuthMethod, Connection, Tunnel};
@@ -208,6 +208,30 @@ fn handshake(p: &SessionParams) -> Result<Session> {
     let mut sess = Session::new()?;
     sess.set_tcp_stream(tcp);
     sess.set_timeout(15_000);
+
+    // Prefer the algorithm combination verified against older SSH servers in
+    // OpenSSH, while retaining modern alternatives as fallbacks. libssh2
+    // ignores algorithms it does not support in the current crypto backend.
+    sess.method_pref(
+        MethodType::Kex,
+        "ecdh-sha2-nistp256,curve25519-sha256,curve25519-sha256@libssh.org",
+    )
+    .context("No se pudieron configurar los algoritmos de intercambio SSH")?;
+    sess.method_pref(
+        MethodType::HostKey,
+        "ecdsa-sha2-nistp256,ssh-ed25519,rsa-sha2-512,rsa-sha2-256,ssh-rsa",
+    )
+    .context("No se pudieron configurar los algoritmos de clave de host SSH")?;
+    sess.method_pref(
+        MethodType::CryptCs,
+        "aes128-ctr,aes256-ctr,aes192-ctr,chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes256-gcm@openssh.com",
+    )
+    .context("No se pudieron configurar los cifrados SSH cliente-servidor")?;
+    sess.method_pref(
+        MethodType::CryptSc,
+        "aes128-ctr,aes256-ctr,aes192-ctr,chacha20-poly1305@openssh.com,aes128-gcm@openssh.com,aes256-gcm@openssh.com",
+    )
+    .context("No se pudieron configurar los cifrados SSH servidor-cliente")?;
     sess.handshake().context("Fallo en el handshake SSH")?;
     Ok(sess)
 }
