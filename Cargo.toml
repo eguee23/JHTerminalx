@@ -22,10 +22,9 @@ uuid = { version = "1.29.2", features = ["v4", "serde"] }
 vt100 = "0.18.1"
 zeroize = "1.9.1"
 
-# SSH: en Windows libssh2 usa la criptografía nativa del sistema (WinCNG), sin
-# OpenSSL ni Perl. En Linux/macOS se compila OpenSSL incluido en el binario.
+# SSH: usar la misma versión de OpenSSL vendorizado en todas las plataformas.
 [target.'cfg(windows)'.dependencies]
-ssh2 = "0.9.7"
+ssh2 = { version = "0.9.7", features = ["vendored-openssl", "openssl-on-win32"] }
 
 [target.'cfg(not(windows))'.dependencies]
 ssh2 = { version = "0.9.7", features = ["vendored-openssl"] }

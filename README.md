@@ -35,8 +35,7 @@ cargo run --release
 Requisitos:
 
 - **Linux/macOS**: `cc`, `make` y `perl`. OpenSSL se compila y se incluye en el binario (`vendored-openssl`).
-- **Windows**: Rust con el toolchain MSVC (Visual Studio Build Tools, "Desarrollo para el escritorio con C++"). No hace falta OpenSSL ni Perl: libssh2 usa la criptografía nativa de Windows (WinCNG).
-  - Limitación: WinCNG no admite claves privadas **Ed25519**. Usa claves RSA o ECDSA, o autenticación por contraseña o ssh-agent. Los servidores con clave de host Ed25519 funcionan igual, porque negocian RSA o ECDSA.
+- **Windows**: Rust con el toolchain MSVC (Visual Studio Build Tools, "Desarrollo para el escritorio con C++") y Perl. OpenSSL se compila y se incluye en el binario (`vendored-openssl`), igual que en Linux/macOS, para mantener el mismo soporte de algoritmos SSH en todas las plataformas.
 
 ## Publicar una versión (instaladores para Linux, Windows y macOS)
 
