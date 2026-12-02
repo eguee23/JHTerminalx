@@ -67,6 +67,8 @@ pub struct FilesPanel {
     /// Último elemento pulsado (para Shift+clic).
     anchor: Option<String>,
     show_hidden: bool,
+    /// Ancho de la columna «Nombre» (se ajusta arrastrando el separador).
+    name_w: f32,
     download_dir: PathBuf,
     transfers: Vec<Transfer>,
     next_id: u64,
@@ -107,6 +109,7 @@ impl FilesPanel {
             selected: BTreeSet::new(),
             anchor: None,
             show_hidden: false,
+            name_w: 320.0,
             download_dir: default_download_dir(),
             transfers: Vec::new(),
             next_id: 1,
@@ -416,7 +419,7 @@ impl FilesPanel {
         let mut nav: Option<String> = None;
         let mut downloads: Vec<Entry> = Vec::new();
         let ready = self.state == State::Ready;
-        ScrollArea::vertical().id_salt("sftp_list").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
+        ScrollArea::both().id_salt("sftp_list").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
             if self.loading {
                 ui.spinner();
             }
@@ -426,7 +429,30 @@ impl FilesPanel {
             }
             let order: Vec<String> = visible.iter().map(|e| e.path.clone()).collect();
             egui::Grid::new("sftp_grid").num_columns(4).striped(true).spacing([12.0, 2.0]).show(ui, |ui| {
-                ui.strong("Nombre");
+                let name_w = self.name_w;
+                ui.horizontal(|ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(name_w, ui.spacing().interact_size.y), Layout::left_to_right(Align::Center), |ui| {
+                        ui.set_width(name_w);
+                        ui.strong("Nombre");
+                    });
+                    // Separador arrastrable para cambiar el ancho de la columna.
+                    let (rect, r) = ui.allocate_exact_size(egui::vec2(8.0, ui.spacing().interact_size.y), egui::Sense::drag());
+                    let r = r.on_hover_cursor(egui::CursorIcon::ResizeHorizontal).on_hover_text("Arrastra para ampliar la columna");
+                    let color = if r.hovered() || r.dragged() { ui.visuals().strong_text_color() } else { ui.visuals().weak_text_color() };
+                    ui.painter().vline(rect.center().x, rect.y_range(), egui::Stroke::new(1.5, color));
+                    if r.dragged() {
+                        self.name_w = (self.name_w + r.drag_delta().x).clamp(120.0, 2000.0);
+                    }
+                    if r.double_clicked() {
+                        // Doble clic: ajustar al nombre más largo de la carpeta.
+                        let font = egui::TextStyle::Button.resolve(ui.style());
+                        let widest = visible
+                            .iter()
+                            .map(|e| ui.fonts_mut(|f| f.layout_no_wrap(format!("🔗📁 {}", e.name), font.clone(), Color32::WHITE).size().x))
+                            .fold(0.0_f32, f32::max);
+                        self.name_w = (widest + 2.0 * ui.spacing().button_padding.x + 4.0).clamp(120.0, 2000.0);
+                    }
+                });
                 ui.strong("Tamaño");
                 ui.strong("Modificado");
                 ui.strong("Permisos");
@@ -439,7 +465,14 @@ impl FilesPanel {
                         (false, false) => "📄",
                     };
                     let selected = self.selected.contains(&e.path);
-                    let r = ui.add(egui::Button::selectable(selected, format!("{icon} {}", e.name)).wrap_mode(egui::TextWrapMode::Truncate));
+                    let row_w = self.name_w + 8.0 + ui.spacing().item_spacing.x;
+                    let r = ui
+                        .allocate_ui_with_layout(egui::vec2(row_w, 0.0), Layout::left_to_right(Align::Center), |ui| {
+                            ui.set_width(row_w);
+                            ui.add(egui::Button::selectable(selected, format!("{icon} {}", e.name)).wrap_mode(egui::TextWrapMode::Truncate))
+                        })
+                        .inner
+                        .on_hover_text(&e.name);
                     if r.clicked() && ready {
                         let m = ui.input(|i| i.modifiers);
                         if m.shift
