@@ -166,9 +166,47 @@ pub struct App {
     toast: Option<(String, Instant, bool)>,
 }
 
+/// Tema oscuro con acento violeta (paleta inspirada en Midulive).
+fn theme() -> egui::Visuals {
+    let hex = |c: u32| Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8);
+    let accent = hex(0x7C6CFF);
+    let mut v = egui::Visuals::dark();
+    v.panel_fill = hex(0x0E0F13);
+    v.window_fill = hex(0x181B21);
+    v.window_stroke = egui::Stroke::new(1.0, hex(0x24272F));
+    v.extreme_bg_color = hex(0x2C303A); // fondo de los campos de texto
+    v.faint_bg_color = hex(0x1C1F26);
+    v.code_bg_color = hex(0x1C1F26);
+    v.hyperlink_color = hex(0x8F81FF);
+    v.selection.bg_fill = accent;
+    v.selection.stroke = egui::Stroke::new(1.0, Color32::WHITE);
+    v.window_corner_radius = 10.into();
+    v.menu_corner_radius = 10.into();
+    let w = &mut v.widgets;
+    for (s, fill) in [
+        (&mut w.noninteractive, hex(0x0E0F13)),
+        (&mut w.inactive, hex(0x1F232B)),
+        (&mut w.hovered, hex(0x272C36)),
+        (&mut w.active, hex(0x2E3440)),
+        (&mut w.open, hex(0x272C36)),
+    ] {
+        s.bg_fill = fill;
+        s.weak_bg_fill = fill;
+        s.corner_radius = 6.into();
+    }
+    w.noninteractive.bg_stroke = egui::Stroke::new(1.0, hex(0x24272F));
+    w.noninteractive.fg_stroke.color = hex(0x8B93A7);
+    w.inactive.fg_stroke.color = hex(0xE6E8EE);
+    w.hovered.bg_stroke = egui::Stroke::new(1.0, accent);
+    w.active.bg_stroke = egui::Stroke::new(1.0, hex(0x6A5AF0));
+    v
+}
+
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        cc.egui_ctx.set_visuals(egui::Visuals::dark());
+        // Forzar oscuro: si no, egui sigue el tema del sistema e ignora estos colores en Windows claro.
+        cc.egui_ctx.set_theme(egui::Theme::Dark);
+        cc.egui_ctx.set_visuals_of(egui::Theme::Dark, theme());
         Self {
             vault: None,
             vault_path: Vault::default_path(),
